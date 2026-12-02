@@ -15,6 +15,7 @@ services:
       JVM_XMS: 128m
       JVM_XMX: 256m
       JVM_XMN: 64m
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m -Xss512k
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:${NACOS_CONSOLE_PORT:-28080}:8080"
@@ -112,7 +113,7 @@ services:
       DB_URL: jdbc:mysql://pet-db:3306/${PET_DATABASE:-pet_hospital_pet}?connectionTimeZone=Asia/Shanghai&characterEncoding=UTF-8&sslMode=DISABLED&allowPublicKeyRetrieval=true
       DB_USERNAME: ${PET_DB_USERNAME:-pet_user}
       DB_PASSWORD: ${PET_DB_PASSWORD:?请设置 PET_DB_PASSWORD}
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xmx192m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m -Xss512k -XX:+ExitOnOutOfMemoryError
       NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:-nacos:8848}
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?请设置 NACOS_PASSWORD}
@@ -173,7 +174,7 @@ services:
       DB_URL: jdbc:mysql://doctor-db:3306/${DOCTOR_DATABASE:-pet_hospital_doctor}?connectionTimeZone=Asia/Shanghai&characterEncoding=UTF-8&sslMode=DISABLED&allowPublicKeyRetrieval=true
       DB_USERNAME: ${DOCTOR_DB_USERNAME:-doctor_user}
       DB_PASSWORD: ${DOCTOR_DB_PASSWORD:?请设置 DOCTOR_DB_PASSWORD}
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xmx192m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m -Xss512k -XX:+ExitOnOutOfMemoryError
       NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:-nacos:8848}
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?请设置 NACOS_PASSWORD}
@@ -226,11 +227,15 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-dev}
       NACOS_CONFIG_GROUP: ${NACOS_CONFIG_GROUP:-PET_HOSPITAL_CONFIG}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?请设置 RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?请设置 RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-pet-hospital}
       SERVER_PORT: 8080
       DB_URL: jdbc:mysql://appointment-db:3306/${APPOINTMENT_DATABASE:-pet_hospital_appointment}?connectionTimeZone=Asia/Shanghai&characterEncoding=UTF-8&sslMode=DISABLED&allowPublicKeyRetrieval=true
       DB_USERNAME: ${APPOINTMENT_DB_USERNAME:-appointment_user}
       DB_PASSWORD: ${APPOINTMENT_DB_PASSWORD:?请设置 APPOINTMENT_DB_PASSWORD}
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xmx192m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m -Xss512k -XX:+ExitOnOutOfMemoryError
       NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:-nacos:8848}
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?请设置 NACOS_PASSWORD}
@@ -240,6 +245,8 @@ services:
       HTTP_CONNECT_TIMEOUT: ${HTTP_CONNECT_TIMEOUT:-2s}
       HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-3s}
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       nacos:
         condition: service_healthy
       appointment-db:
@@ -257,6 +264,61 @@ services:
       start_period: 45s
     restart: unless-stopped
 
+  rabbitmq:
+    image: rabbitmq:4.3.6-management
+    hostname: pet-hospital-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?请设置 RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?请设置 RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-pet-hospital}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    ports:
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15673}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+    restart: unless-stopped
+
+  notification-service:
+    image: pet-hospital-notification:week11
+    build:
+      context: ./services/notification-service
+    environment:
+      <<: &rabbit-client-env
+        RABBITMQ_HOST: rabbitmq
+        RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?请设置 RABBITMQ_USERNAME}
+        RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?请设置 RABBITMQ_PASSWORD}
+        RABBITMQ_VHOST: ${RABBITMQ_VHOST:-pet-hospital}
+      NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:-nacos:8848}
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?请设置 NACOS_PASSWORD}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      NACOS_GROUP: ${NACOS_GROUP:-PET_HOSPITAL_GROUP}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?请设置 NOTIFICATION_DB_PASSWORD}
+      JAVA_TOOL_OPTIONS: -Xmx160m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m -Xss512k -XX:+ExitOnOutOfMemoryError
+      TZ: Asia/Shanghai
+    volumes:
+      - notification_data:/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 45s
+    restart: unless-stopped
+
   user-service:
     image: pet-hospital-user:week09
     build:
@@ -265,7 +327,7 @@ services:
       <<: &jwt-service-env
         APP_ENV: ${APP_ENV:-dev}
         NACOS_CONFIG_GROUP: ${NACOS_CONFIG_GROUP:-PET_HOSPITAL_CONFIG}
-        JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError
+        JAVA_TOOL_OPTIONS: -Xmx160m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m -Xss512k -XX:+ExitOnOutOfMemoryError
         NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:-nacos:8848}
         NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
         NACOS_PASSWORD: ${NACOS_PASSWORD:?请设置 NACOS_PASSWORD}
@@ -316,3 +378,5 @@ volumes:
   pet_data:
   doctor_data:
   appointment_data:
+  rabbitmq_data:
+  notification_data:

@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:notification-test;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+        register-enabled: false
+  rabbitmq:
+    dynamic: false
+    listener:
+      simple:
+        auto-startup: false
+management:
+  health:
+    rabbit:
+      enabled: false

@@ -40,6 +40,14 @@ spring:
               uri: lb://doctor-service
               predicates:
                 - Path=/api/doctors,/api/doctors/**
+            - id: appointment-events
+              uri: lb://appointment-service
+              predicates:
+                - Path=/api/appointment-events
+            - id: notifications
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/notifications
             - id: appointments
               uri: lb://appointment-service
               predicates:

@@ -43,6 +43,7 @@ class AppointmentServiceTests {
     @MockitoBean DoctorFeignClient doctors;
     @Autowired MockMvc mvc;
     @Autowired AppointmentRepository repository;
+    @Autowired com.zjgsu.kl.messaging.OutboxRepository outbox;
     @Autowired MutableClock clock;
     @Autowired org.springframework.core.env.ConfigurableEnvironment environment;
     @Autowired org.springframework.cloud.context.scope.refresh.RefreshScope refreshScope;
@@ -106,6 +107,25 @@ class AppointmentServiceTests {
             environment.getPropertySources().remove("booking-test");
             refreshScope.refreshAll();
         }
+    }
+
+    @Test
+    void successfulCreationSavesOneEventInTheSameTransaction() throws Exception {
+        pet(11);doctor(21);long id=create();
+        var events=outbox.findByAppointmentId(id);
+        assertEquals(1,events.size());
+        assertEquals(id,events.getFirst().event().appointmentId());
+        assertEquals("AppointmentCreated",events.getFirst().event().eventType());
+        assertEquals(false,events.getFirst().isPublished());
+    }
+
+    @Test
+    void rejectedCreationDoesNotSaveAnEvent() throws Exception {
+        long count=outbox.count();
+        var missing=mock(FeignException.NotFound.class);
+        when(pets.getById(11L)).thenThrow(missing);
+        create(11,21,"2030-01-07T10:00:00").andExpect(status().isNotFound());
+        assertEquals(count,outbox.count());
     }
 
     @Test

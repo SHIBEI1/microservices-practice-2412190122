@@ -807,3 +807,24 @@ bash scripts/config-test.sh
 [第 10 周作业记录](docs/homework/week-10/index.md) 按配置中心、多环境配置、动态配置验证和安全配置四部分记录实现思路、运行命令、验证结果及七张截图。[配置说明](docs/configuration.md) 列出六个 Data ID、Group、用途和发布步骤。
 
 2026 年 11 月 26 日，实际验证 dev/test 用户服务分别读取 1800 秒和 300 秒的 JWT 有效期。关闭预约开关后创建请求返回 `503`，预约数保持不变；恢复后缺失宠物请求返回 `404`，三次 JVM 启动时间一致。配置验证结束后原始配置已恢复、临时 test 实例已清理，预约服务 20 项测试及鉴权、冒烟、端到端验证均通过。
+
+## 二十一、第十一周 RabbitMQ 异步通知
+
+预约创建后通过 `AppointmentCreated` 领域事件异步生成站内通知。预约与 Outbox 在同一事务保存，后台任务确认消息到达 Broker 后更新发布状态；通知服务独立消费、按事件编号去重并持久化通知。事件 JSON、Exchange、Queue、Routing Key、失败处理及查询接口见[消息设计](docs/messaging.md)。
+
+本地 `.env` 按 `.env.example` 补充 `RABBITMQ_USERNAME`、`RABBITMQ_PASSWORD`、`NOTIFICATION_DB_PASSWORD`，密码可分别用 `openssl rand -hex 24` 生成。默认 VHost 为 `pet-hospital`，管理端口为 `15673`，管理页面仅绑定本机地址。通知服务与 AMQP 不发布宿主机端口；RabbitMQ 和通知数据库分别使用独立命名卷保存数据。
+
+```bash
+docker compose up -d --build --wait --wait-timeout 240
+bash scripts/message-test.sh
+# 额外验证 Broker 故障后的自动补发
+bash scripts/message-test.sh --with-broker-outage
+```
+
+通过网关携带管理员 JWT，可查询 `/api/appointment-events?appointmentId={id}` 和 `/api/notifications?appointmentId={id}`，观察事件发布状态及异步通知结果。当前生成可查询的站内通知，不对外发送短信或邮件。验证脚本会暂时停止并恢复通知服务；带故障选项时还会暂时停止并恢复 RabbitMQ。
+
+### 第十一周作业记录
+
+[第 11 周作业记录](docs/homework/week-11/index.md) 汇总领域事件设计、RabbitMQ 集成、可观察证据与测试，共附七张验证截图。
+
+2026 年 12 月 2 日，消息脚本验证了消费者恢复后生成通知、重复事件去重、无效消息进入死信队列，以及 Broker 恢复后的自动补发。预约服务 22 项、通知服务 4 项 Maven 测试通过，原有鉴权、冒烟和端到端验证均通过。

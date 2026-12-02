@@ -26,3 +26,11 @@ spring:
 clients:
   connect-timeout: 2s
   read-timeout: 3s
+
+hospital:
+  messaging:
+    publisher-enabled: false
+management:
+  health:
+    rabbit:
+      enabled: false

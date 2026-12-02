@@ -85,6 +85,8 @@ JWT 使用 HS256 签名，包含以下声明。
 | `pets` | `/api/pets`、`/api/pets/**` | `lb://pet-service` |
 | `doctors` | `/api/doctors`、`/api/doctors/**` | `lb://doctor-service` |
 | `appointments` | `/api/appointments`、`/api/appointments/**` | `lb://appointment-service` |
+| `appointment-events` | `/api/appointment-events` | `lb://appointment-service` |
+| `notifications` | `/api/notifications` | `lb://notification-service` |
 
 `GET /actuator/health` 由网关自身处理并公开访问。业务请求仍须符合下表授权规则，未明确允许的请求统一拒绝。
 
@@ -103,6 +105,8 @@ JWT 使用 HS256 签名，包含以下声明。
 | `POST /api/appointments/{id}/cancel` | `USER`、`ADMIN` | 取消预约 |
 | `POST /api/appointments/{id}/confirm` | `ADMIN` | 确认预约 |
 | `POST /api/appointments/{id}/complete` | `ADMIN` | 完成预约 |
+| `GET /api/appointment-events?appointmentId={id}` | `ADMIN` | 查询预约事件发布状态 |
+| `GET /api/notifications?appointmentId={id}` | `ADMIN` | 查询异步站内通知 |
 
 缺少、签名错误或其他校验不通过的访问令牌返回 `401`。令牌有效但角色不满足返回 `403`。网关错误体使用 `application/problem+json`，包含 `status` 和 `detail`，`401` 还带有 `WWW-Authenticate: Bearer`。
 
@@ -118,7 +122,7 @@ JWT 使用 HS256 签名，包含以下声明。
 
 网关授权不读取客户端自报的身份。转发前移除 `X-User-Id`、`X-Username`、`X-Role`、`X-Roles`、`X-User-Role`、`X-User-Roles` 和 `Authorization`，避免下游将客户端身份头当作可信身份。无令牌但伪造管理员请求头仍返回 `401`；普通用户携带有效令牌并伪造管理员请求头，登记医生仍返回 `403`。
 
-Compose 只发布网关业务端口；`pet-service`、`pet-service-replica`、`doctor-service`、`appointment-service` 和 `user-service` 均不发布宿主机端口，数据库也不发布宿主机端口。容器内的 `8080/tcp` 表示内部监听，不表示宿主机已有端口映射。外部客户端通过网关调用业务，预约服务在容器网络内通过 OpenFeign 查询依赖。
+Compose 只发布网关业务端口；`pet-service`、`pet-service-replica`、`doctor-service`、`appointment-service`、`user-service` 和 `notification-service` 均不发布宿主机端口，数据库也不发布宿主机端口。容器内的 `8080/tcp` 表示内部监听，不表示宿主机已有端口映射。外部客户端通过网关调用业务，预约服务在容器网络内通过 OpenFeign 查询依赖。
 
 当前下游业务服务依赖受信任的 Compose 网络，本身不重复验签。具备 Docker 管理权限、能进入或加入该网络的操作者仍可直接访问下游，因此网络内服务和 Docker 管理权限属于信任边界。Nacos 管理端口独立发布且启用鉴权，用于服务注册和管理。
 

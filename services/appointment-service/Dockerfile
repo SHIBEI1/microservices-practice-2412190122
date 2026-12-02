@@ -1,8 +1,9 @@
 FROM maven:3.9.16-eclipse-temurin-25 AS build
 WORKDIR /workspace
+ENV MAVEN_OPTS="-Xmx256m -XX:ActiveProcessorCount=2"
 COPY pom.xml ./
 COPY src ./src
-RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -ntp verify
+RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -ntp -DargLine="-Xmx384m -XX:ActiveProcessorCount=2" verify
 
 FROM eclipse-temurin:25-jre AS runtime
 RUN apt-get update \

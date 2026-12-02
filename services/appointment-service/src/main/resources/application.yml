@@ -1,6 +1,17 @@
 server:
   port: ${SERVER_PORT:18084}
 spring:
+  rabbitmq:
+    virtual-host: ${RABBITMQ_VHOST:pet-hospital}
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+    connection-timeout: 2s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   profiles:
     active: ${APP_ENV:dev}
   config:

@@ -22,12 +22,14 @@ public class AppointmentService {
     private final ParticipantClient participants;
     private final Clock clock;
     private final BookingPolicy booking;
+    private final com.zjgsu.kl.messaging.OutboxRepository outbox;
 
-    public AppointmentService(AppointmentRepository appointments, ParticipantClient participants, Clock clock, BookingPolicy booking) {
+    public AppointmentService(AppointmentRepository appointments, ParticipantClient participants, Clock clock, BookingPolicy booking, com.zjgsu.kl.messaging.OutboxRepository outbox) {
         this.appointments = appointments;
         this.participants = participants;
         this.clock = clock;
         this.booking = booking;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -46,7 +48,9 @@ public class AppointmentService {
         }
         Appointment appointment = new Appointment(request.petId(), request.doctorId(), request.appointmentTime(),
             request.reason().strip(), LocalDateTime.now(clock));
-        return Response.from(appointments.saveAndFlush(appointment));
+        appointments.saveAndFlush(appointment);
+        outbox.save(new com.zjgsu.kl.messaging.OutboxEvent(appointment, clock.instant()));
+        return Response.from(appointment);
     }
 
     private void validateTime(RemoteDoctor doctor, LocalDateTime time) {
