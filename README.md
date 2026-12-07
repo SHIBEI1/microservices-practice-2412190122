@@ -828,3 +828,9 @@ bash scripts/message-test.sh --with-broker-outage
 [第 11 周作业记录](docs/homework/week-11/index.md) 汇总领域事件设计、RabbitMQ 集成、可观察证据与测试，共附七张验证截图。
 
 2026 年 12 月 2 日，消息脚本验证了消费者恢复后生成通知、重复事件去重、无效消息进入死信队列，以及 Broker 恢复后的自动补发。预约服务 22 项、通知服务 4 项 Maven 测试通过，原有鉴权、冒烟和端到端验证均通过。
+
+## 二十二、第十二周 宠物档案服务扩缩容
+
+`pet-service` 与 `pet-service-replica` 在 Nacos 使用同一个服务名，共用 `pet-db`。Gateway 通过服务发现转发宠物档案的创建和查询请求。项目启动后，在仓库根目录运行 `./scripts/scaling-test.sh` 可验证单实例基线、双实例分流、停原实例后继续读写，以及恢复缩容后的数据一致性。
+
+两轮实测均通过，每轮保留两条独立的测试档案。部署命令、实例日志、关键响应和八张截图见[第 12 周作业记录](docs/homework/week-12/index.md)。

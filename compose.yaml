@@ -136,9 +136,6 @@ services:
 
   pet-service-replica:
     <<: *pet-service
-    depends_on:
-      pet-service:
-        condition: service_healthy
 
   doctor-db:
     image: mysql:8.4.11
